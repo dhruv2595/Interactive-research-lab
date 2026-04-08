@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Research Lab</title>
+    <link href="https://fonts.googleapis.com/css2?family=Jersey+10&family=M+PLUS+1p:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        :root {
+            --font-display: "Jersey 10", sans-serif;
+            --font-body: "M PLUS 1p", sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+
+        #game-wrapper {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #canvas-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: width 0.3s ease;
+            overflow: hidden;
+        }
+
+        canvas { display: block; }
+
+        /* Lower third overlay */
+        #lower-third {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: #fff;
+            border: 3px solid #000;
+            border-radius: 0;
+            padding: 14px 20px;
+            transform: translateY(150%);
+            transition: transform 0.3s ease;
+            z-index: 10;
+            pointer-events: none;
+        }
+        #lower-third.visible {
+            transform: translateY(0);
+        }
+        #lower-third .lt-name {
+            font: 400 16px var(--font-display);
+            color: #000;
+            margin-bottom: 2px;
+        }
+        #lower-third .lt-greeting {
+            font: 400 22px var(--font-display);
+            color: #000;
+            margin-bottom: 6px;
+        }
+        #lower-third .lt-hint {
+            font: 400 11px var(--font-body);
+            color: #666;
+        }
+
+        /* NPC info card */
+        #npc-card {
+            width: 0;
+            min-width: 0;
+            height: 100%;
+            background: #fff;
+            border-left: 3px solid #000;
+            border-radius: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            transition: width 0.3s ease, min-width 0.3s ease, padding 0.3s ease;
+            padding: 0;
+            flex-shrink: 0;
+        }
+        #npc-card.open {
+            padding: 32px 28px;
+        }
+        #npc-card .card-inner {
+            opacity: 0;
+            transition: opacity 0.2s ease 0.15s;
+        }
+        #npc-card.open .card-inner {
+            opacity: 1;
+        }
+
+        .card-avatar {
+            width: 80px;
+            height: 80px;
+            background: #f0f0f0;
+            border: 3px solid #000;
+            border-radius: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font: 400 36px var(--font-display);
+            color: #000;
+            margin-bottom: 16px;
+        }
+        .card-name {
+            font: 400 32px var(--font-display);
+            color: #000;
+            margin-bottom: 4px;
+        }
+        .card-role {
+            font: 400 13px var(--font-body);
+            color: #666;
+            margin-bottom: 16px;
+        }
+        .pixel-divider {
+            width: 100%;
+            height: 3px;
+            background: repeating-linear-gradient(90deg, #000 0px, #000 3px, #fff 3px, #fff 6px);
+            margin: 16px 0;
+            border-radius: 0;
+        }
+        .card-section-label {
+            font: 400 16px var(--font-display);
+            color: #000;
+            margin-bottom: 8px;
+        }
+        .card-bio {
+            font: 300 13px/1.6 var(--font-body);
+            color: #333;
+        }
+        .card-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .card-link {
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 0;
+            padding: 6px 14px;
+            font: 500 12px var(--font-body);
+            color: #000;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .card-link:hover {
+            background: #f0f0f0;
+        }
+        .card-close {
+            display: block;
+            width: 100%;
+            background: #fff;
+            border: 3px solid #000;
+            border-radius: 0;
+            padding: 10px;
+            font: 400 18px var(--font-display);
+            color: #000;
+            cursor: pointer;
+            text-align: center;
+            transition: background 0.15s;
+            margin-top: 8px;
+        }
+        .card-close:hover {
+            background: #f0f0f0;
+        }
+        .card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .card-tag {
+            font: 500 11px var(--font-body);
+            color: #000;
+            border: 2px solid #000;
+            padding: 3px 8px;
+            border-radius: 0;
+        }
+        .card-projects {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .card-project {
+            border: 2px solid #000;
+            border-radius: 0;
+            overflow: hidden;
+            flex: 1 1 140px;
+        }
+        .card-project-thumb {
+            height: 60px;
+            width: 100%;
+        }
+        .card-project-body {
+            padding: 8px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .card-project-title {
+            font: 400 12px/1.4 var(--font-body);
+            color: #000;
+            flex: 1;
+        }
+        .card-project-open {
+            font: 400 13px var(--font-display);
+            color: #000;
+            text-decoration: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .card-project-open:hover {
+            text-decoration: underline;
+        }
+
+        /* Start screen */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1001;
+            cursor: pointer;
+            transition: opacity 0.4s ease;
+        }
+        #start-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .start-title {
+            font: 400 48px var(--font-display);
+            color: #fff;
+            margin-bottom: 16px;
+        }
+        .start-hint {
+            font: 400 22px var(--font-display);
+            color: #888;
+            animation: blink 1.2s ease-in-out infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Welcome modal overlay */
+        #welcome-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.3s ease;
+        }
+        #welcome-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .welcome-modal {
+            background: #fff;
+            border: 3px solid #000;
+            border-radius: 0;
+            max-width: 600px;
+            width: 90%;
+            padding: 36px 40px;
+        }
+        .welcome-title {
+            font: 400 36px var(--font-display);
+            color: #000;
+            margin-bottom: 10px;
+        }
+        .welcome-desc {
+            font: 400 14px/1.7 var(--font-body);
+            color: #333;
+            margin-bottom: 0;
+        }
+        .welcome-section-label {
+            font: 400 18px var(--font-display);
+            color: #000;
+            margin-bottom: 14px;
+        }
+        .welcome-sections {
+            display: flex;
+            gap: 28px;
+        }
+        .welcome-section {
+            flex: 1;
+        }
+        /* Pixel keyboard key */
+        .key-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .key-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+        .key-group-row {
+            display: flex;
+            gap: 2px;
+        }
+        .px-key {
+            width: 30px;
+            height: 30px;
+            background: #fff;
+            border: 3px solid #000;
+            border-bottom-width: 5px;
+            border-right-width: 5px;
+            border-radius: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font: 400 14px var(--font-display);
+            color: #000;
+            flex-shrink: 0;
+            image-rendering: pixelated;
+        }
+        .px-key.wide {
+            width: auto;
+            padding: 0 12px;
+        }
+        /* Volume control in welcome modal */
+        .welcome-volume {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .welcome-volume input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 80px;
+            height: 6px;
+            background: #000;
+            border: none;
+            border-radius: 0;
+            outline: none;
+            cursor: pointer;
+        }
+        .welcome-volume input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 10px;
+            height: 14px;
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 0;
+            cursor: pointer;
+        }
+        .welcome-volume input[type="range"]::-moz-range-thumb {
+            width: 10px;
+            height: 14px;
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 0;
+            cursor: pointer;
+        }
+        .vol-pct {
+            font: 400 13px var(--font-body);
+            color: #333;
+            min-width: 32px;
+        }
+        .key-label {
+            font: 400 13px var(--font-body);
+            color: #333;
+        }
+        /* Pixel arrow icons inside keys */
+        .px-key svg {
+            width: 12px;
+            height: 12px;
+        }
+        .welcome-start-btn {
+            display: block;
+            width: 100%;
+            background: #fff;
+            border: 3px solid #000;
+            border-radius: 0;
+            padding: 10px 32px;
+            font: 400 20px var(--font-display);
+            color: #000;
+            cursor: pointer;
+            text-align: center;
+            transition: background 0.15s;
+        }
+        .welcome-start-btn:hover {
+            background: #f0f0f0;
+        }
+        .welcome-start-hint {
+            font: 400 11px var(--font-body);
+            color: #888;
+            text-align: center;
+            margin-top: 6px;
+        }
+        /* Help button — separate container next to audio controls */
+        #help-btn {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            height: 40px;
+            width: 34px;
+            box-sizing: border-box;
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 0;
+            font: 400 16px var(--font-display);
+            color: #000;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            z-index: 10;
+        }
+        #help-btn:hover { background: #f0f0f0; }
+
+        /* Audio control panel */
+        #audio-controls {
+            position: absolute;
+            bottom: 10px;
+            right: 50px;
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 0;
+            padding: 6px 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 10;
+        }
+        #mute-btn {
+            width: 24px;
+            height: 24px;
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            flex-shrink: 0;
+        }
+        #mute-btn:hover { background: #f0f0f0; }
+        #mute-btn svg {
+            display: block;
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Volume slider - pixel style */
+        #volume-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 60px;
+            height: 6px;
+            background: #000;
+            border: none;
+            border-radius: 0;
+            outline: none;
+            cursor: pointer;
+        }
+        #volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 10px;
+            height: 14px;
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 0;
+            cursor: pointer;
+        }
+        #volume-slider::-moz-range-thumb {
+            width: 10px;
+            height: 14px;
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 0;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <!-- Start screen -->
+    <div id="start-screen">
+        <div class="start-title">Welcome to Action Lab</div>
+        <div class="start-hint">Click or press any key to start</div>
+    </div>
+
+    <!-- Welcome/instructions modal -->
+    <div id="welcome-overlay" style="display:none">
+        <div class="welcome-modal">
+            <div class="welcome-title">Hey, Welcome to Action Lab!</div>
+            <div class="welcome-desc">Explore our research lab, walk around, and meet the team! Approach any team member and start a conversation to learn more about them and what they do.</div>
+            <div class="pixel-divider"></div>
+            <div class="welcome-sections">
+                <div class="welcome-section">
+                    <div class="welcome-section-label">Controls</div>
+                    <div class="key-row">
+                        <div class="key-group">
+                            <div class="key-group-row"><div class="px-key">W</div></div>
+                            <div class="key-group-row"><div class="px-key">A</div><div class="px-key">S</div><div class="px-key">D</div></div>
+                        </div>
+                        <span style="font:400 14px var(--font-body);color:#666;margin:0 4px;">or</span>
+                        <div class="key-group">
+                            <div class="key-group-row"><div class="px-key"><svg viewBox="0 0 12 12"><polygon points="6,2 10,9 2,9" fill="#000"/></svg></div></div>
+                            <div class="key-group-row">
+                                <div class="px-key"><svg viewBox="0 0 12 12"><polygon points="2,6 9,2 9,10" fill="#000"/></svg></div>
+                                <div class="px-key"><svg viewBox="0 0 12 12"><polygon points="6,10 2,3 10,3" fill="#000"/></svg></div>
+                                <div class="px-key"><svg viewBox="0 0 12 12"><polygon points="10,6 3,2 3,10" fill="#000"/></svg></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="key-label" style="margin-bottom:14px;margin-top:-4px;">Move around</div>
+                    <div class="key-row">
+                        <div class="px-key wide">Enter</div>
+                        <span class="key-label">Talk to team members</span>
+                    </div>
+                    <div class="key-row">
+                        <div class="px-key wide">Esc</div>
+                        <span class="key-label">Close conversations</span>
+                    </div>
+                </div>
+                <div class="welcome-section">
+                    <div class="welcome-section-label">Audio</div>
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        <div class="welcome-volume">
+                            <svg width="16" height="16" viewBox="0 0 16 16" style="flex-shrink:0"><rect x="1" y="5" width="3" height="6" fill="#000"/><polygon points="4,5 8,2 8,14 4,11" fill="#000"/><rect x="10" y="4" width="2" height="2" fill="#000"/><rect x="12" y="6" width="2" height="4" fill="#000"/><rect x="10" y="10" width="2" height="2" fill="#000"/></svg>
+                            <input type="range" id="welcome-volume-slider" min="0" max="100" value="30">
+                            <span class="vol-pct" id="welcome-vol-pct">30%</span>
+                        </div>
+                        <div class="key-label">Adjust volume with the slider.<br>You can also change this in-game from the bottom-right corner.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="pixel-divider"></div>
+            <button class="welcome-start-btn" id="welcome-start-btn">Start Exploring (Enter)</button>
+        </div>
+    </div>
+
+    <div id="game-wrapper">
+        <div id="canvas-container">
+            <canvas id="game"></canvas>
+            <!-- Audio controls -->
+            <div id="audio-controls">
+                <button id="mute-btn" title="Toggle mute">
+                    <svg id="icon-unmuted" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1" y="5" width="3" height="6" fill="#000"/>
+                        <polygon points="4,5 8,2 8,14 4,11" fill="#000"/>
+                        <rect x="10" y="4" width="2" height="2" fill="#000"/>
+                        <rect x="12" y="6" width="2" height="4" fill="#000"/>
+                        <rect x="10" y="10" width="2" height="2" fill="#000"/>
+                    </svg>
+                    <svg id="icon-muted" style="display:none" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1" y="5" width="3" height="6" fill="#000"/>
+                        <polygon points="4,5 8,2 8,14 4,11" fill="#000"/>
+                        <line x1="10" y1="4" x2="15" y2="12" stroke="#c00" stroke-width="2"/>
+                        <line x1="15" y1="4" x2="10" y2="12" stroke="#c00" stroke-width="2"/>
+                    </svg>
+                </button>
+                <input type="range" id="volume-slider" min="0" max="100" value="30">
+            </div>
+            <button id="help-btn" title="Show instructions">?</button>
+            <div id="lower-third">
+                <div class="lt-name" id="lt-name"></div>
+                <div class="lt-greeting" id="lt-greeting"></div>
+                <div class="lt-hint">Press Enter to chat</div>
+            </div>
+        </div>
+        <div id="npc-card">
+            <div class="card-inner" id="card-inner"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const lowerThird = document.getElementById('lower-third');
+        const ltName = document.getElementById('lt-name');
+        const ltGreeting = document.getElementById('lt-greeting');
+        const npcCard = document.getElementById('npc-card');
+        const cardInner = document.getElementById('card-inner');
+        const canvasContainer = document.getElementById('canvas-container');
+        const gameWrapper = document.getElementById('game-wrapper');
+
+        const ANIM_FPS = 6;
+        const frameDuration = 1000 / ANIM_FPS;
+        const NPC_INTERACT_RANGE = 60; // in map-pixel space... will be scaled
+        const NPC_SIZE = 32; // red placeholder box size in map space
+
+        let MAP_W = 0, MAP_H = 0;
+        let scale = 1;
+        let SPRITE_SIZE = 302;
+        let SPEED = 6;
+
+        // NPC data
+        const npcs = [
+            // Main room — top row (2 pairs, chairs on outer sides of desks)
+            { id: "ws1", name: "Dhruv Basur", role: "Research Fellow · Human-Centred Computing", bio: "Dhruv is a Research Fellow at Action Lab specialising in interaction design and digital health. He uses co-design methodologies to build user-centred web tools, and has 3+ years of UX/UI and interaction design experience.", keywords: ["Human-Centred Design", "Interaction Design", "Digital Health", "Generative AI"], links: [{label: "Portfolio", url: "#"}, {label: "LinkedIn", url: "#"}, {label: "Pure Profile", url: "https://research.monash.edu/en/persons/dhruv-basur/"}], prizes: ["🏅 Good Design Australia — Gold 2025", "🏆 Victoria Premier's Design Award 2025"], projects: [{title: "Prescription Opioid Safety Toolkit", color: "#4a7c6f", url: "https://research.monash.edu/en/publications/an-evidence-based-digital-prescription-opioid-safety-toolkit-for-/"}, {title: "Parenting Intervention for Adolescent Suicide Prevention", color: "#5a6e8c", url: "https://research.monash.edu/en/publications/empowering-parents-of-adolescents-at-elevated-risk-of-suicide-co-/"}, {title: "Co-Design of Digital Health Interventions", color: "#7c5a6e", url: "https://research.monash.edu/en/publications/a-novel-approach-to-co-design-of-digital-health-interventions-for/"}], greetings: ["Hey, how can I help you?", "What's up!", "Welcome to the lab!"], active: true, x: 230, y: 340, spriteDir: 'assets/sprites/npcs/dhruv', facing: 'right', defaultFacing: 'right', facingResetTimer: null },
+            { id: "ws2", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 835, y: 590 },
+            { id: "ws3", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 1355, y: 590 },
+            { id: "ws4", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 1795, y: 590 },
+            // Main room — middle row (2 pairs)
+            { id: "ws5", name: "Alex Chen", role: "Research Engineer", bio: "Working on climate data visualisation and interactive tools.", links: [{label: "GitHub", url: "#"}, {label: "LinkedIn", url: "#"}], greetings: ["Oh hey!", "Need something?", "Hey there!"], active: true, x: 400, y: 1010 },
+            { id: "ws6", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 835, y: 1010 },
+            { id: "ws7", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 1355, y: 1010 },
+            { id: "ws8", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 1795, y: 1010 },
+            // Main room — bottom row (2 pairs)
+            { id: "ws9", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 780, y: 2170 },
+            { id: "ws10", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 1250, y: 2170 },
+            { id: "ws11", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 1640, y: 2170 },
+            { id: "ws12", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 2100, y: 2170 },
+            // Top right room — left wall (2 workstations)
+            { id: "ws13", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 2890, y: 490 },
+            { id: "ws14", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 2890, y: 690 },
+            // Top right room — right wall (2 workstations)
+            { id: "ws15", name: "Sam Taylor", role: "Data Scientist", bio: "Exploring ML applications for humanitarian response.", links: [{label: "LinkedIn", url: "#"}, {label: "Twitter", url: "#"}], greetings: ["Yo!", "Hey! What brings you here?", "Hi there!"], active: true, x: 3670, y: 690 },
+            { id: "ws16", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 3675, y: 1070 },
+            // Top right room — bottom desk
+            { id: "ws17", name: "", role: "", bio: "", links: [], greetings: [], active: false, x: 3150, y: 1270 },
+        ];
+
+        // Interaction state
+        let nearbyNPC = null;
+        let currentGreeting = "";
+        let cardOpen = false;
+        let interactingNPC = null;
+        let movementLocked = false;
+
+        // Load map images
+        const mapImg = new Image();
+        mapImg.src = 'assets/Maps/lab-map.png';
+        const collisionImg = new Image();
+        collisionImg.src = 'assets/Maps/lab-collision.png';
+
+        const collisionCanvas = document.createElement('canvas');
+        const collisionCtx = collisionCanvas.getContext('2d', { willReadFrequently: true });
+
+        let mapReady = false;
+        let collisionData = null;
+
+        function fitCanvasToViewport() {
+            if (!mapReady) return;
+            const cardW = cardOpen ? gameWrapper.clientWidth * 0.35 : 0;
+            const availW = gameWrapper.clientWidth - cardW;
+            const availH = gameWrapper.clientHeight;
+            scale = Math.min(availW / MAP_W, availH / MAP_H);
+            canvas.width = Math.round(MAP_W * scale);
+            canvas.height = Math.round(MAP_H * scale);
+            canvasContainer.style.width = canvas.width + 'px';
+            canvasContainer.style.height = canvas.height + 'px';
+            if (cardOpen) {
+                npcCard.style.width = cardW + 'px';
+                npcCard.style.minWidth = cardW + 'px';
+            }
+        }
+
+        let mapsLoaded = 0;
+        function onMapLoad() {
+            mapsLoaded++;
+            if (mapsLoaded < 2) return;
+
+            MAP_W = mapImg.width;
+            MAP_H = mapImg.height;
+
+            collisionCanvas.width = collisionImg.width;
+            collisionCanvas.height = collisionImg.height;
+            collisionCtx.drawImage(collisionImg, 0, 0);
+            collisionData = collisionCtx.getImageData(0, 0, collisionImg.width, collisionImg.height);
+
+            player.x = 250;
+            player.y = 2550;
+
+            mapReady = true;
+            fitCanvasToViewport();
+        }
+        mapImg.onload = onMapLoad;
+        collisionImg.onload = onMapLoad;
+        window.addEventListener('resize', fitCanvasToViewport);
+
+        // Load sprites
+        const sprites = {};
+        const spriteNames = [
+            'idle-down', 'idle-up', 'idle-left', 'idle-right',
+            'walk-down-left', 'walk-down-right',
+            'walk-up-left', 'walk-up-right',
+            'walk-left-left', 'walk-left-right',
+            'walk-right-left', 'walk-right-right'
+        ];
+        spriteNames.forEach(name => {
+            const img = new Image();
+            img.src = `assets/sprites/player/${name}.png`;
+            sprites[name] = img;
+        });
+
+        // Load NPC sprites for NPCs that have a spriteDir
+        const npcSprites = {}; // keyed as "npcId-idle-down" etc.
+        npcs.forEach(npc => {
+            if (!npc.spriteDir) return;
+            ['down', 'up', 'left', 'right'].forEach(dir => {
+                const key = `${npc.id}-idle-${dir}`;
+                const img = new Image();
+                img.src = `${npc.spriteDir}/idle-${dir}.png`;
+                npcSprites[key] = img;
+            });
+        });
+
+        // Player state
+        const player = { x: 0, y: 0, direction: 'down', moving: false };
+
+        // Input tracking
+        const keys = {};
+        window.addEventListener('keydown', e => {
+            if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].includes(e.key)) {
+                e.preventDefault();
+                keys[e.key] = true;
+            }
+            if (e.key === 'Enter' && nearbyNPC && !cardOpen && !welcomeOpen) {
+                e.preventDefault();
+                openCard(nearbyNPC);
+            }
+            if (e.key === 'Escape' && cardOpen) {
+                e.preventDefault();
+                closeCard();
+            }
+        });
+        window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+        // Walk animation
+        const walkCycle = ['left', 'idle', 'right', 'idle'];
+        let animTimer = 0;
+        let animFrame = 0;
+
+        function getDirection() {
+            if (keys['ArrowUp'] || keys['w']) return 'up';
+            if (keys['ArrowDown'] || keys['s']) return 'down';
+            if (keys['ArrowLeft'] || keys['a']) return 'left';
+            if (keys['ArrowRight'] || keys['d']) return 'right';
+            return null;
+        }
+
+        function getMovement() {
+            let dx = 0, dy = 0;
+            if (keys['ArrowUp'] || keys['w']) dy -= SPEED;
+            if (keys['ArrowDown'] || keys['s']) dy += SPEED;
+            if (keys['ArrowLeft'] || keys['a']) dx -= SPEED;
+            if (keys['ArrowRight'] || keys['d']) dx += SPEED;
+            return { dx, dy };
+        }
+
+        function isWalkable(x, y) {
+            if (!collisionData) return true;
+            const feetX = Math.round(x + SPRITE_SIZE / 2);
+            const feetY = Math.round(y + SPRITE_SIZE);
+            const colX = Math.round(feetX * (collisionData.width / MAP_W));
+            const colY = Math.round(feetY * (collisionData.height / MAP_H));
+            if (colX < 0 || colX >= collisionData.width || colY < 0 || colY >= collisionData.height) return false;
+            const idx = (colY * collisionData.width + colX) * 4;
+            return collisionData.data[idx] > 200 && collisionData.data[idx+1] > 200 && collisionData.data[idx+2] > 200;
+        }
+
+        // NPC proximity check (uses player feet centre vs NPC centre)
+        function getPlayerFeetCentre() {
+            return { x: player.x + SPRITE_SIZE / 2, y: player.y + SPRITE_SIZE };
+        }
+
+        function npcHalfSize(npc) {
+            return (npc.spriteDir ? SPRITE_SIZE : NPC_SIZE) / 2;
+        }
+
+        function getNearestActiveNPC() {
+            const feet = getPlayerFeetCentre();
+            let closest = null;
+            let closestDist = Infinity;
+            const range = SPRITE_SIZE * 1.5;
+            for (const npc of npcs) {
+                if (!npc.active) continue;
+                const half = npcHalfSize(npc);
+                const npcCX = npc.x + half;
+                const npcCY = npc.y + half;
+                const dist = Math.hypot(feet.x - npcCX, feet.y - npcCY);
+                if (dist < range && dist < closestDist) {
+                    closest = npc;
+                    closestDist = dist;
+                }
+            }
+            return closest;
+        }
+
+        // Card open / close
+        function openCard(npc) {
+            interactingNPC = npc;
+            cardOpen = true;
+            movementLocked = true;
+            lowerThird.classList.remove('visible');
+
+            // Build card HTML
+            const initials = npc.name.split(' ').map(w => w[0]).join('');
+
+            const linksHTML = (npc.links || []).map(l =>
+                `<a class="card-link" href="${l.url}" target="_blank">${l.label}</a>`
+            ).join('');
+
+            const keywordsHTML = (npc.keywords || []).length ? `
+                <div class="pixel-divider"></div>
+                <div class="card-tags">${npc.keywords.map(k => `<span class="card-tag">${k}</span>`).join('')}</div>
+            ` : '';
+
+            const prizesHTML = (npc.prizes || []).length ? `
+                <div class="pixel-divider"></div>
+                <div class="card-section-label">Prizes</div>
+                <div class="card-tags">${npc.prizes.map(p => `<span class="card-tag">${p}</span>`).join('')}</div>
+            ` : '';
+
+            const projectsHTML = (npc.projects || []).length ? `
+                <div class="pixel-divider"></div>
+                <div class="card-section-label">Projects</div>
+                <div class="card-projects">${npc.projects.map(p => `
+                    <div class="card-project">
+                        <div class="card-project-thumb" style="background:${p.color}"></div>
+                        <div class="card-project-body">
+                            <div class="card-project-title">${p.title}</div>
+                            <a class="card-project-open" href="${p.url}" target="_blank">Open →</a>
+                        </div>
+                    </div>
+                `).join('')}</div>
+            ` : '';
+
+            cardInner.innerHTML = `
+                <div class="card-avatar">${initials}</div>
+                <div class="card-name">${npc.name}</div>
+                <div class="card-role">${npc.role}</div>
+                <div class="pixel-divider"></div>
+                <div class="card-section-label">About</div>
+                <div class="card-bio">${npc.bio}</div>
+                ${keywordsHTML}
+                <div class="pixel-divider"></div>
+                <div class="card-section-label">Links</div>
+                <div class="card-links">${linksHTML}</div>
+                ${prizesHTML}
+                ${projectsHTML}
+                <div class="pixel-divider"></div>
+                <button class="card-close" id="card-close-btn">Close chat (Esc)</button>
+            `;
+
+            // Animate card open
+            npcCard.style.width = (gameWrapper.clientWidth * 0.35) + 'px';
+            npcCard.style.minWidth = (gameWrapper.clientWidth * 0.35) + 'px';
+            npcCard.classList.add('open');
+            fitCanvasToViewport();
+
+            document.getElementById('card-close-btn').addEventListener('click', closeCard);
+        }
+
+        function closeCard() {
+            cardOpen = false;
+            movementLocked = false;
+            interactingNPC = null;
+            npcCard.classList.remove('open');
+            npcCard.style.width = '0';
+            npcCard.style.minWidth = '0';
+            fitCanvasToViewport();
+        }
+
+        let lastTime = 0;
+
+        function update(dt) {
+            if (!mapReady) return;
+
+            // NPC proximity (even when locked, update for when card closes)
+            if (!cardOpen) {
+                const near = getNearestActiveNPC();
+                if (near && near !== nearbyNPC) {
+                    nearbyNPC = near;
+                    currentGreeting = near.greetings[Math.floor(Math.random() * near.greetings.length)];
+                    ltName.textContent = near.name;
+                    ltGreeting.textContent = currentGreeting;
+                    lowerThird.classList.add('visible');
+                } else if (!near && nearbyNPC) {
+                    nearbyNPC = null;
+                    lowerThird.classList.remove('visible');
+                }
+            }
+
+            if (movementLocked) return;
+
+            const dir = getDirection();
+            const { dx, dy } = getMovement();
+            const isMoving = dx !== 0 || dy !== 0;
+
+            if (isMoving) {
+                player.direction = dir;
+                player.moving = true;
+
+                let newX = player.x + dx;
+                let newY = player.y + dy;
+                newX = Math.max(0, Math.min(MAP_W - SPRITE_SIZE, newX));
+                newY = Math.max(0, Math.min(MAP_H - SPRITE_SIZE, newY));
+
+                if (isWalkable(newX, newY)) {
+                    player.x = newX;
+                    player.y = newY;
+                } else {
+                    let slideX = player.x + dx;
+                    slideX = Math.max(0, Math.min(MAP_W - SPRITE_SIZE, slideX));
+                    if (dx !== 0 && isWalkable(slideX, player.y)) player.x = slideX;
+
+                    let slideY = player.y + dy;
+                    slideY = Math.max(0, Math.min(MAP_H - SPRITE_SIZE, slideY));
+                    if (dy !== 0 && isWalkable(player.x, slideY)) player.y = slideY;
+                }
+
+                animTimer += dt;
+                if (animTimer >= frameDuration) {
+                    animTimer -= frameDuration;
+                    const prevFrame = animFrame;
+                    animFrame = (animFrame + 1) % walkCycle.length;
+                    // Play footstep when frame changes to a foot frame (left or right)
+                    if (walkCycle[animFrame] === 'left' || walkCycle[animFrame] === 'right') {
+                        FootstepEngine.playStep();
+                    }
+                }
+            } else {
+                player.moving = false;
+                animTimer = 0;
+                animFrame = 0;
+                FootstepEngine.reset();
+            }
+        }
+
+        function draw() {
+            if (!mapReady) {
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                return;
+            }
+
+            ctx.imageSmoothingEnabled = false;
+
+            // Draw map
+            ctx.drawImage(mapImg, 0, 0, canvas.width, canvas.height);
+
+            // Pixel shadow helper — draws a diamond/oval cluster of small squares
+            function drawPixelShadow(cx, cy, size) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+                const px = Math.max(1, Math.round(size / 5)); // pixel block size
+                // Diamond pattern rows: [offset, count] — creates an oval shape
+                const rows = [
+                    [2, 3],   //     ███
+                    [1, 5],   //   █████
+                    [0, 7],   //  ███████
+                    [1, 5],   //   █████
+                    [2, 3],   //     ███
+                ];
+                const totalH = rows.length * px;
+                const startY = cy - totalH / 2;
+                for (let r = 0; r < rows.length; r++) {
+                    const [off, cnt] = rows[r];
+                    const rowW = cnt * px;
+                    const startX = cx - rowW / 2;
+                    for (let c = 0; c < cnt; c++) {
+                        ctx.fillRect(Math.round(startX + c * px), Math.round(startY + r * px), px, px);
+                    }
+                }
+            }
+
+            // Draw NPC shadows + sprites/placeholders
+            for (const npc of npcs) {
+                if (!npc.active) continue;
+
+                // Update facing direction toward player only when in proximity
+                if (npc.spriteDir) {
+                    const half = npcHalfSize(npc);
+                    const npcCX = npc.x + half;
+                    const npcCY = npc.y + half;
+                    const playerFeet = getPlayerFeetCentre();
+                    const dx = playerFeet.x - npcCX;
+                    const dy = playerFeet.y - npcCY;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < SPRITE_SIZE * 1.5) {
+                        // Player in range — face them and cancel any pending reset
+                        if (npc.facingResetTimer !== null) {
+                            clearTimeout(npc.facingResetTimer);
+                            npc.facingResetTimer = null;
+                        }
+                        if (Math.abs(dx) > Math.abs(dy)) {
+                            npc.facing = dx > 0 ? 'right' : 'left';
+                        } else {
+                            npc.facing = dy > 0 ? 'down' : 'up';
+                        }
+                    } else if (npc.facingResetTimer === null && npc.facing !== npc.defaultFacing) {
+                        // Player left range — schedule return to default after 1.5s
+                        npc.facingResetTimer = setTimeout(() => {
+                            npc.facing = npc.defaultFacing;
+                            npc.facingResetTimer = null;
+                        }, 1500);
+                    }
+                }
+
+                // Sprite NPCs render at full SPRITE_SIZE; placeholders use NPC_SIZE
+                const renderSize = npc.spriteDir ? SPRITE_SIZE : NPC_SIZE;
+                const sx = Math.round(npc.x * scale);
+                const sy = Math.round(npc.y * scale);
+                const ss = Math.round(renderSize * scale);
+
+                // Pixel shadow centered under NPC, at feet level
+                drawPixelShadow(sx + ss / 2, sy + ss * 0.85, ss * 0.7);
+
+                if (npc.spriteDir) {
+                    // Sprite NPC — same size as player
+                    const spriteKey = `${npc.id}-idle-${npc.facing}`;
+                    const npcImg = npcSprites[spriteKey];
+                    if (npcImg && npcImg.complete && npcImg.naturalWidth > 0) {
+                        ctx.imageSmoothingEnabled = false;
+                        ctx.drawImage(npcImg, sx, sy, ss, ss);
+                    }
+                } else {
+                    // Red placeholder box
+                    ctx.fillStyle = 'rgba(220, 40, 40, 0.85)';
+                    ctx.fillRect(sx, sy, ss, ss);
+                }
+            }
+
+            // Draw player
+            let spriteName;
+            if (!player.moving) {
+                spriteName = `idle-${player.direction}`;
+            } else {
+                const frame = walkCycle[animFrame];
+                spriteName = frame === 'idle' ? `idle-${player.direction}` : `walk-${player.direction}-${frame}`;
+            }
+
+            const img = sprites[spriteName];
+            if (img && img.complete) {
+                const screenX = Math.round(player.x * scale);
+                const screenY = Math.round(player.y * scale);
+                const screenSize = Math.round(SPRITE_SIZE * scale);
+                // Pixel shadow at player's feet area (80% down the sprite)
+                drawPixelShadow(screenX + screenSize / 2, screenY + screenSize * 0.82, screenSize * 0.5);
+                // Player sprite
+                ctx.drawImage(img, screenX, screenY, screenSize, screenSize);
+            }
+        }
+
+        function gameLoop(timestamp) {
+            const dt = lastTime ? timestamp - lastTime : 0;
+            lastTime = timestamp;
+            update(dt);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        /* ============================================
+         * MUSIC ENGINE — How to change the background track
+         * ============================================
+         *
+         * To change the melody: Edit TRACK_CONFIG.melody.notes array
+         *   Each entry is [note, duration] — e.g. ["C4", "8n"] means C in octave 4, eighth note
+         *   Note names: C, D, E, F, G, A, B (add # for sharp, b for flat)
+         *   Durations: "4n" = quarter, "8n" = eighth, "16n" = sixteenth, "2n" = half, "1n" = whole
+         *
+         * To change the bass: Edit TRACK_CONFIG.bass.notes array (same format)
+         *
+         * To change tempo: Edit TRACK_CONFIG.bpm (beats per minute, higher = faster)
+         *
+         * To change instrument sound: Edit the synth 'type' property:
+         *   Options: "sine" (smooth), "square" (classic 8-bit), "triangle" (soft retro), "sawtooth" (buzzy)
+         *   You can also use "fatsquare", "fatsawtooth" etc. for thicker sounds
+         *
+         * To add a new instrument layer: Follow the pattern of existing layers —
+         *   1. Add a new config section in TRACK_CONFIG
+         *   2. Create a new synth in MusicEngine.init()
+         *   3. Create a new Tone.Sequence in MusicEngine.startMusic()
+         *
+         * MP3 REPLACEMENT:
+         * 1. Place your MP3 in /assets/audio/
+         * 2. Replace the Tone.js synth code in MusicEngine.init() with:
+         *    this.player = new Tone.Player("/assets/audio/your-track.mp3").toDestination();
+         *    this.player.loop = true;
+         * 3. Update startMusic() to call: this.player.start();
+         * 4. Update setVolume() to use: this.player.volume.value = Tone.gainToDb(fraction);
+         * 5. Remove the synth/sequence code — the player replaces it all
+         * ============================================ */
+
+        const MusicEngine = {
+            // ── TRACK CONFIGURATION ──────────────────────────────
+            // Edit these values to change the music!
+            TRACK_CONFIG: {
+                bpm: 110,
+
+                // Lead melody — square wave, cozy RPG town feel
+                melody: {
+                    type: "square",           // synth waveform
+                    volume: -14,              // volume in dB (negative = quieter)
+                    attack: 0.01,
+                    release: 0.3,
+                    filterFrequency: 2200,    // low-pass filter cutoff (lower = more muffled)
+                    // Each entry: [note, duration]
+                    // null = rest (silence for that duration)
+                    notes: [
+                        ["E4","8n"],["G4","8n"],["A4","8n"],["B4","8n"],
+                        ["A4","8n"],["G4","8n"],["E4","4n"],
+                        ["D4","8n"],["E4","8n"],["G4","8n"],["A4","8n"],
+                        ["G4","4n"],["E4","4n"],
+                        ["E4","8n"],["G4","8n"],["A4","8n"],["B4","8n"],
+                        ["D5","8n"],["B4","8n"],["A4","4n"],
+                        ["G4","8n"],["E4","8n"],["D4","8n"],["E4","8n"],
+                        ["G4","4n"],[null,"4n"],
+                    ]
+                },
+
+                // Bass line — triangle wave, root notes
+                bass: {
+                    type: "triangle",
+                    volume: -18,
+                    attack: 0.02,
+                    release: 0.4,
+                    notes: [
+                        ["C3","4n"],["C3","4n"],["G2","4n"],["G2","4n"],
+                        ["A2","4n"],["A2","4n"],["E2","4n"],["E2","4n"],
+                        ["C3","4n"],["C3","4n"],["G2","4n"],["G2","4n"],
+                        ["A2","4n"],["A2","4n"],["G2","4n"],["G2","4n"],
+                    ]
+                },
+
+                // Percussion — noise-based hi-hat rhythm
+                perc: {
+                    volume: -26,
+                    // Pattern: "x" = hit, "." = rest
+                    pattern: ["x",".",".","x",".",".","x",".","x",".",".","x",".",".","x","."]
+                }
+            },
+
+            // ── INTERNAL STATE ───────────────────────────────────
+            started: false,
+            muted: false,
+            volume: 0.3,       // 0.0 – 1.0
+            masterGain: null,
+            leadSynth: null,
+            bassSynth: null,
+            noiseSynth: null,
+            melodySeq: null,
+            bassSeq: null,
+            percSeq: null,
+
+            // ── INITIALISE ───────────────────────────────────────
+            init() {
+                const cfg = this.TRACK_CONFIG;
+                Tone.Transport.bpm.value = cfg.bpm;
+
+                // Master volume node
+                this.masterGain = new Tone.Gain(this.volume).toDestination();
+
+                // Lead melody synth
+                this.leadSynth = new Tone.Synth({
+                    oscillator: { type: cfg.melody.type },
+                    envelope: { attack: cfg.melody.attack, decay: 0.1, sustain: 0.3, release: cfg.melody.release }
+                }).connect(new Tone.Filter(cfg.melody.filterFrequency, "lowpass").connect(this.masterGain));
+                this.leadSynth.volume.value = cfg.melody.volume;
+
+                // Bass synth
+                this.bassSynth = new Tone.Synth({
+                    oscillator: { type: cfg.bass.type },
+                    envelope: { attack: cfg.bass.attack, decay: 0.1, sustain: 0.5, release: cfg.bass.release }
+                }).connect(this.masterGain);
+                this.bassSynth.volume.value = cfg.bass.volume;
+
+                // Percussion (noise)
+                this.noiseSynth = new Tone.NoiseSynth({
+                    noise: { type: "white" },
+                    envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 }
+                }).connect(this.masterGain);
+                this.noiseSynth.volume.value = cfg.perc.volume;
+            },
+
+            // ── START PLAYBACK ───────────────────────────────────
+            startMusic() {
+                if (this.started) return;
+                this.started = true;
+                this.init();
+
+                const cfg = this.TRACK_CONFIG;
+
+                // Build melody sequence
+                const melodyNotes = cfg.melody.notes.map(n => n[0]);
+                const melodyDurs = cfg.melody.notes.map(n => n[1]);
+                let melodyIdx = 0;
+                this.melodySeq = new Tone.Sequence((time) => {
+                    const note = melodyNotes[melodyIdx];
+                    const dur = melodyDurs[melodyIdx];
+                    if (note) this.leadSynth.triggerAttackRelease(note, dur, time);
+                    melodyIdx = (melodyIdx + 1) % melodyNotes.length;
+                }, cfg.melody.notes.map((_, i) => i), "8n").start(0);
+
+                // Build bass sequence
+                const bassNotes = cfg.bass.notes.map(n => n[0]);
+                const bassDurs = cfg.bass.notes.map(n => n[1]);
+                let bassIdx = 0;
+                this.bassSeq = new Tone.Sequence((time) => {
+                    const note = bassNotes[bassIdx];
+                    const dur = bassDurs[bassIdx];
+                    if (note) this.bassSynth.triggerAttackRelease(note, dur, time);
+                    bassIdx = (bassIdx + 1) % bassNotes.length;
+                }, cfg.bass.notes.map((_, i) => i), "4n").start(0);
+
+                // Build percussion sequence
+                this.percSeq = new Tone.Sequence((time) => {
+                    // handled below
+                }, cfg.perc.pattern.map((_, i) => i), "16n").start(0);
+
+                // Re-create perc to actually trigger
+                this.percSeq.dispose();
+                this.percSeq = new Tone.Sequence((time, idx) => {
+                    if (cfg.perc.pattern[idx] === "x") {
+                        this.noiseSynth.triggerAttackRelease("16n", time);
+                    }
+                }, cfg.perc.pattern.map((_, i) => i), "16n").start(0);
+
+                Tone.Transport.start();
+            },
+
+            // ── VOLUME & MUTE ────────────────────────────────────
+            setVolume(fraction) {
+                this.volume = fraction;
+                if (this.masterGain) {
+                    this.masterGain.gain.value = this.muted ? 0 : fraction;
+                }
+            },
+
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.masterGain) {
+                    this.masterGain.gain.value = this.muted ? 0 : this.volume;
+                }
+                return this.muted;
+            }
+        };
+
+        /* ============================================
+         * FOOTSTEP ENGINE — How to modify footstep sounds
+         * ============================================
+         *
+         * To change the sound: Edit FOOTSTEP_CONFIG.synth settings
+         *   - type: "sine", "square", "triangle", "sawtooth"
+         *   - leftNote / rightNote: pitch for alternating feet (e.g. "G5", "E5")
+         *   - duration: how long each step sound lasts (in seconds)
+         *   - attack/release: shape of the sound envelope
+         *
+         * To change volume relative to master: Edit FOOTSTEP_CONFIG.volumeScale
+         *   - 0.4 means footsteps play at 40% of the master volume
+         *
+         * To replace with audio files:
+         *   1. Place step1.mp3 and step2.mp3 in /assets/audio/
+         *   2. Replace the synth with:
+         *      this.leftPlayer = new Tone.Player("/assets/audio/step1.mp3");
+         *      this.rightPlayer = new Tone.Player("/assets/audio/step2.mp3");
+         *   3. Connect them to this.gain
+         *   4. In playStep(), call the appropriate player.start()
+         * ============================================ */
+
+        const FootstepEngine = {
+            FOOTSTEP_CONFIG: {
+                synth: {
+                    type: "triangle",       // soft retro tone
+                    leftNote: "G5",         // pitch for left foot
+                    rightNote: "E5",        // pitch for right foot (slightly lower)
+                    duration: 0.06,         // ~60ms per step sound
+                    attack: 0.005,          // near-instant attack
+                    release: 0.05,          // quick fade-out
+                    filterFrequency: 1800,  // low-pass to soften the blip
+                },
+                volumeScale: 0.8,           // 80% of master volume
+                volumeDb: -22,              // base dB level for the synth
+            },
+
+            // Internal state
+            initialized: false,
+            synth: null,
+            gain: null,
+            isLeft: true,                   // alternates between left/right foot
+
+            init() {
+                if (this.initialized) return;
+                if (!MusicEngine.masterGain) return; // need master gain to exist
+                this.initialized = true;
+
+                const cfg = this.FOOTSTEP_CONFIG;
+
+                // Footstep gain node — routes through MusicEngine's master gain
+                this.gain = new Tone.Gain(cfg.volumeScale).connect(MusicEngine.masterGain);
+
+                // Single synth for both feet, just different pitches
+                this.synth = new Tone.Synth({
+                    oscillator: { type: cfg.synth.type },
+                    envelope: {
+                        attack: cfg.synth.attack,
+                        decay: 0.02,
+                        sustain: 0,
+                        release: cfg.synth.release
+                    }
+                }).connect(
+                    new Tone.Filter(cfg.synth.filterFrequency, "lowpass").connect(this.gain)
+                );
+                this.synth.volume.value = cfg.volumeDb;
+            },
+
+            // Call this each time the walk animation frame changes
+            playStep() {
+                if (!this.initialized || !MusicEngine.started) return;
+                if (MusicEngine.muted) return;
+
+                const cfg = this.FOOTSTEP_CONFIG;
+                const note = this.isLeft ? cfg.synth.leftNote : cfg.synth.rightNote;
+                this.synth.triggerAttackRelease(note, cfg.synth.duration);
+                this.isLeft = !this.isLeft;
+            },
+
+            // Reset foot alternation (e.g. when player stops)
+            reset() {
+                this.isLeft = true;
+            }
+        };
+
+        // ── START SCREEN → WELCOME MODAL → GAME ─────────────
+        const startScreen = document.getElementById('start-screen');
+        const welcomeOverlay = document.getElementById('welcome-overlay');
+        const welcomeStartBtn = document.getElementById('welcome-start-btn');
+        const helpBtn = document.getElementById('help-btn');
+        let audioInitialized = false;
+        let startScreenDismissed = false;
+        let welcomeOpen = false;
+        movementLocked = true; // lock movement until welcome modal dismissed
+
+        // Step 1: Dismiss start screen → show welcome modal
+        function dismissStartScreen() {
+            if (startScreenDismissed) return;
+            startScreenDismissed = true;
+            startScreen.classList.add('hidden');
+            setTimeout(() => { startScreen.style.display = 'none'; }, 500);
+            // Show welcome modal
+            showWelcome();
+        }
+
+        startScreen.addEventListener('click', dismissStartScreen);
+        window.addEventListener('keydown', function onFirstKey(e) {
+            if (!startScreenDismissed) {
+                dismissStartScreen();
+            }
+        });
+
+        // Step 2: Welcome modal
+        function initAudio() {
+            if (audioInitialized) return;
+            audioInitialized = true;
+            Tone.start().then(() => {
+                MusicEngine.startMusic();
+                FootstepEngine.init();
+            });
+        }
+
+        function dismissWelcome() {
+            if (!welcomeOpen) return;
+            welcomeOpen = false;
+            welcomeOverlay.classList.add('hidden');
+            setTimeout(() => { welcomeOverlay.style.display = 'none'; }, 300);
+            movementLocked = false;
+            initAudio();
+        }
+
+        let welcomeReady = false; // prevents Enter bleed-through from start screen
+        function showWelcome() {
+            welcomeOpen = true;
+            welcomeReady = false;
+            movementLocked = true;
+            // Sync welcome volume slider with current value
+            const curVol = Math.round(MusicEngine.volume * 100);
+            welcomeVolumeSlider.value = curVol;
+            welcomeVolPct.textContent = curVol + '%';
+            welcomeOverlay.style.display = 'flex';
+            welcomeOverlay.offsetHeight; // force reflow
+            welcomeOverlay.classList.remove('hidden');
+            // Allow Enter to dismiss only after a short delay
+            setTimeout(() => { welcomeReady = true; }, 200);
+        }
+
+        welcomeStartBtn.addEventListener('click', dismissWelcome);
+        welcomeOverlay.addEventListener('click', (e) => {
+            if (e.target === welcomeOverlay) dismissWelcome();
+        });
+
+        helpBtn.addEventListener('click', () => {
+            if (cardOpen) return;
+            showWelcome();
+        });
+
+        // Enter key dismisses welcome modal (but not start screen — start screen uses any key)
+        window.addEventListener('keydown', (e) => {
+            if (welcomeOpen && welcomeReady && e.key === 'Enter') {
+                e.preventDefault();
+                dismissWelcome();
+            }
+        });
+
+        // ── AUDIO CONTROLS ───────────────────────────────────
+        const muteBtn = document.getElementById('mute-btn');
+        const iconUnmuted = document.getElementById('icon-unmuted');
+        const iconMuted = document.getElementById('icon-muted');
+        const volumeSlider = document.getElementById('volume-slider');
+
+        function updateMuteIcon(muted) {
+            iconUnmuted.style.display = muted ? 'none' : 'block';
+            iconMuted.style.display = muted ? 'block' : 'none';
+        }
+
+        muteBtn.addEventListener('click', () => {
+            const muted = MusicEngine.toggleMute();
+            updateMuteIcon(muted);
+        });
+
+        // Sync both volume sliders (main + welcome modal)
+        const welcomeVolumeSlider = document.getElementById('welcome-volume-slider');
+        const welcomeVolPct = document.getElementById('welcome-vol-pct');
+
+        function setVolume(val) {
+            const vol = val / 100;
+            MusicEngine.setVolume(vol);
+            volumeSlider.value = val;
+            welcomeVolumeSlider.value = val;
+            welcomeVolPct.textContent = val + '%';
+            if (MusicEngine.muted && vol > 0) {
+                MusicEngine.muted = false;
+                updateMuteIcon(false);
+            }
+        }
+
+        volumeSlider.addEventListener('input', (e) => { setVolume(parseInt(e.target.value)); });
+        welcomeVolumeSlider.addEventListener('input', (e) => { setVolume(parseInt(e.target.value)); });
+
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
